@@ -1,0 +1,119 @@
+# Noom
+
+-- 1. DCM (CM360) data
+WITH DCM_Base AS (
+    SELECT
+        LEFT(placement, 7) AS Prisma
+        ,date
+        ,campaign AS Campaign_DCM
+        ,site_cm360
+        ,advertiser AS Advertiser_DCM
+        ,placement AS Placement_DCM
+        ,'DCM' AS Data_Source
+        -- Filtering to just '(not set)' for impressions, clicks, and video completions
+        ,SUM(CASE WHEN activity = '(not set)' THEN impressions END) AS Impressions_DCM
+        ,SUM(CASE WHEN activity = '(not set)' THEN clicks END) AS Clicks_DCM
+        ,SUM(CASE WHEN activity = '(not set)' THEN video_first_quartile_completions END) AS First_Quartile_Completions
+        ,SUM(CASE WHEN activity = '(not set)' THEN video_midpoints END) AS Midpoint_Completions
+        ,SUM(CASE WHEN activity = '(not set)' THEN video_third_quartile_completions END) AS Third_Quartile_Completions
+        ,SUM(CASE WHEN activity = '(not set)' THEN video_completions END) AS Video_Completions
+    FROM horizon_analytics_raw_prod.pmg.cm360_api_standard_reporting
+    WHERE (site_cm360 LIKE 'HX%' OR site_cm360 = 'HX_DBM')
+      AND date >= '2026-12-01'
+      AND advertiser LIKE '%Noom%'
+    GROUP BY ALL
+),
+
+-- 2. TTD data
+TTD_Base AS (
+    SELECT
+        LEFT(creative, 7) AS Prisma
+        ,date
+        ,campaign AS Campaign_TTD
+        ,advertiser AS Advertiser_TTD
+        ,creative AS Placement_TTD
+        ,'TTD' AS Data_Source
+        ,SUM(advertiser_cost_adv_currency) AS Spend_TTD
+        ,SUM(impressions) AS Impressions_TTD
+        ,SUM(clicks) AS Clicks_TTD
+        ,SUM(click_conversion_01) AS Pixel_Click_TTD_01
+        ,SUM(click_conversion_02) AS Pixel_Click_TTD_02
+        ,SUM(click_conversion_03) AS Pixel_Click_TTD_03
+        ,SUM(click_conversion_04) AS Pixel_Click_TTD_04
+        ,SUM(click_conversion_05) AS Pixel_Click_TTD_05
+        ,SUM(click_conversion_06) AS Pixel_Click_TTD_06
+        ,SUM(click_conversion_07) AS Pixel_Click_TTD_07
+        ,SUM(click_conversion_08) AS Pixel_Click_TTD_08
+        ,SUM(click_conversion_09) AS Pixel_Click_TTD_09
+        ,SUM(click_conversion_10) AS Pixel_Click_TTD_10
+        ,SUM(click_conversion_11) AS Pixel_Click_TTD_11
+        ,SUM(click_conversion_12) AS Pixel_Click_TTD_12
+        ,SUM(click_conversion_revenue_01) AS Pixel_Revenue_TTD_01
+        ,SUM(click_conversion_revenue_02) AS Pixel_Revenue_TTD_02
+        ,SUM(click_conversion_revenue_03) AS Pixel_Revenue_TTD_03
+        ,SUM(click_conversion_revenue_04) AS Pixel_Revenue_TTD_04
+        ,SUM(click_conversion_revenue_05) AS Pixel_Revenue_TTD_05
+        ,SUM(click_conversion_revenue_06) AS Pixel_Revenue_TTD_06
+        ,SUM(click_conversion_revenue_07) AS Pixel_Revenue_TTD_07
+        ,SUM(click_conversion_revenue_08) AS Pixel_Revenue_TTD_08
+        ,SUM(click_conversion_revenue_09) AS Pixel_Revenue_TTD_09
+        ,SUM(click_conversion_revenue_10) AS Pixel_Revenue_TTD_10
+        ,SUM(click_conversion_revenue_11) AS Pixel_Revenue_TTD_11
+        ,SUM(click_conversion_revenue_12) AS Pixel_Revenue_TTD_12
+    FROM HORIZON_ANALYTICS_RAW_PROD.PMG.TTD_STANDARD_HMI_PARTNERS_EST_REPORT
+    WHERE date >= '2026-12-01' 
+      AND advertiser LIKE '%Noom%'
+    GROUP BY ALL
+)
+
+-- 3. Final Outer Join
+SELECT
+    COALESCE(d.Prisma, t.Prisma) AS Prisma
+    ,COALESCE(d.date, t.date) AS Date
+    ,COALESCE(d.Advertiser_DCM, t.Advertiser_TTD) AS Advertiser
+    ,d.Campaign_DCM
+    ,t.Campaign_TTD
+    ,d.site_cm360
+    ,d.Placement_DCM
+    ,t.Placement_TTD
+    
+    -- DCM Metrics
+    ,ZEROIFNULL(d.Impressions_DCM) AS Impressions_DCM
+    ,ZEROIFNULL(d.Clicks_DCM) AS Clicks_DCM
+    ,ZEROIFNULL(d.First_Quartile_Completions) AS First_Quartile_Completions
+    ,ZEROIFNULL(d.Midpoint_Completions) AS Midpoint_Completions
+    ,ZEROIFNULL(d.Third_Quartile_Completions) AS Third_Quartile_Completions
+    ,ZEROIFNULL(d.Video_Completions) AS Video_Completions
+    
+    -- TTD Metrics
+    ,ZEROIFNULL(t.Spend_TTD) AS Spend_TTD
+    ,ZEROIFNULL(t.Impressions_TTD) AS Impressions_TTD
+    ,ZEROIFNULL(t.Clicks_TTD) AS Clicks_TTD
+    ,ZEROIFNULL(t.Pixel_Click_TTD_01) AS Pixel_Click_TTD_01
+    ,ZEROIFNULL(t.Pixel_Click_TTD_02) AS Pixel_Click_TTD_02
+    ,ZEROIFNULL(t.Pixel_Click_TTD_03) AS Pixel_Click_TTD_03
+    ,ZEROIFNULL(t.Pixel_Click_TTD_04) AS Pixel_Click_TTD_04
+    ,ZEROIFNULL(t.Pixel_Click_TTD_05) AS Pixel_Click_TTD_05
+    ,ZEROIFNULL(t.Pixel_Click_TTD_06) AS Pixel_Click_TTD_06
+    ,ZEROIFNULL(t.Pixel_Click_TTD_07) AS Pixel_Click_TTD_07
+    ,ZEROIFNULL(t.Pixel_Click_TTD_08) AS Pixel_Click_TTD_08
+    ,ZEROIFNULL(t.Pixel_Click_TTD_09) AS Pixel_Click_TTD_09
+    ,ZEROIFNULL(t.Pixel_Click_TTD_10) AS Pixel_Click_TTD_10
+    ,ZEROIFNULL(t.Pixel_Click_TTD_11) AS Pixel_Click_TTD_11
+    ,ZEROIFNULL(t.Pixel_Click_TTD_12) AS Pixel_Click_TTD_12
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_01) AS Pixel_Revenue_TTD_01
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_02) AS Pixel_Revenue_TTD_02
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_03) AS Pixel_Revenue_TTD_03
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_04) AS Pixel_Revenue_TTD_04
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_05) AS Pixel_Revenue_TTD_05
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_06) AS Pixel_Revenue_TTD_06
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_07) AS Pixel_Revenue_TTD_07
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_08) AS Pixel_Revenue_TTD_08
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_09) AS Pixel_Revenue_TTD_09
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_10) AS Pixel_Revenue_TTD_10
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_11) AS Pixel_Revenue_TTD_11
+    ,ZEROIFNULL(t.Pixel_Revenue_TTD_12) AS Pixel_Revenue_TTD_12
+FROM DCM_Base d
+FULL OUTER JOIN TTD_Base t 
+    ON d.Prisma = t.Prisma 
+   AND d.date = t.date;
